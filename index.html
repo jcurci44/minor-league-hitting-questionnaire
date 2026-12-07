@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Minor League Hitting Questionnaire · Private demo</title><style id="gate-style">:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0d141e;color:#e8e6e3;font:15px/1.6 "Segoe UI",Arial,sans-serif;min-height:100vh;display:grid;place-items:center}.gate{width:min(470px,calc(100% - 48px));border-top:4px solid #ed4051;padding:28px 0}.kicker{letter-spacing:.15em;font-size:11px;color:#b8cae5;font-weight:700}h1{font:italic 900 42px/.98 Impact,"Arial Narrow",sans-serif;text-transform:uppercase;margin:17px 0 24px}p{color:#b4c6df;font-size:13px}label{display:block;font-size:12px;margin:24px 0 8px}input,button{font:inherit;width:100%;padding:13px;border-radius:2px}input{background:#111e33;color:white;border:1px solid #5b7395}button{margin-top:15px;background:#b7243b;border:1px solid #ed4051;color:white;font-weight:700;cursor:pointer}button:disabled{opacity:.6;cursor:wait}:focus-visible{outline:3px solid #ffdf79;outline-offset:3px}#gate-error{color:#ffb2bf;min-height:22px}.note{font-size:11px;border-top:1px solid #334156;margin-top:25px;padding-top:15px}</style></head><body><main class="gate"><div class="kicker">CHICAGO CUBS · PLAYER DEVELOPMENT</div><h1>Minor League Hitting Questionnaire</h1><p>Enter the shared demo password to preview the questionnaire.</p><form id="unlock-form"><label for="demo-password">Demo password</label><input id="demo-password" type="password" autocomplete="off" required><button id="unlock-button">Open questionnaire</button><p id="gate-error" role="alert"></p></form><p class="note">Sample demo only. Drafts stay in this browser. Submission emails and individual accounts are not connected.</p></main><script type="module">
+const decode=value=>Uint8Array.from(atob(value),c=>c.charCodeAt(0));
+const text=new TextDecoder();
+document.querySelector('#unlock-form').onsubmit=async event=>{
+ event.preventDefault();const button=document.querySelector('#unlock-button'),error=document.querySelector('#gate-error');button.disabled=true;error.textContent='';
+ let password=document.querySelector('#demo-password').value;
+ try{
+  const response=await fetch(new URL('payload.json',location.href),{cache:'no-store'});if(!response.ok)throw new Error('load');const payload=await response.json();
+  const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:decode(payload.salt),iterations:payload.iterations},material,{name:'AES-GCM',length:256},false,['decrypt']);
+  let plaintext;try{plaintext=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(payload.iv)},key,decode(payload.ciphertext));}catch{throw new Error('password');}
+  password='';document.querySelector('#demo-password').value='';
+  const files=JSON.parse(text.decode(plaintext)),urls={};
+  const blob=(content,type)=>URL.createObjectURL(new Blob([content],{type}));
+  for(const [name,data]of Object.entries(files))if(name.startsWith('assets/'))urls[name]=blob(decode(data),name.endsWith('.svg')?'image/svg+xml':name.endsWith('.ttf')?'font/ttf':'text/plain');
+  const contents=name=>text.decode(decode(files[name]));
+  const rewrite=source=>{for(const [name,url]of Object.entries(urls))source=source.replaceAll(name,url);return source;};
+  const original=new DOMParser().parseFromString(contents('index.html'),'text/html');
+  const style=document.createElement('style');style.textContent=rewrite(contents('styles.css')+'\n'+contents('cubs.css'));document.head.append(style);
+  const icon=document.createElement('link');icon.rel='icon';icon.href=urls['assets/cubs.svg'];document.head.append(icon);
+  await import(blob(contents('config.js'),'text/javascript'));
+  urls['./model.js']=blob(contents('model.js'),'text/javascript');
+  const app=blob(rewrite(contents('app.js')),'text/javascript');
+  document.title=original.title;document.querySelector('#gate-style').remove();document.body.replaceChildren(...original.body.childNodes);await import(app);
+ }catch(err){error.textContent=err.message==='password'?'That password did not unlock this demo. Please try again.':'The demo could not be opened. Check your connection and try again.';button.disabled=false;}
+};
+</script></body></html>
